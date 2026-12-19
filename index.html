@@ -8,9 +8,11 @@
 <style>
 :root{--cream:#FFF8ED;--ink:#29264F;--teal:#087F79;--mint:#BCF3DF;--sun:#FFD45C;--lav:#E6DFFF;--melon:#F47C79}
 *{box-sizing:border-box}
+html,body{overscroll-behavior:none;overscroll-behavior-y:none}
+html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--cream);color:var(--ink);font-family:Rubik,system-ui,sans-serif;font-size:19px;min-height:100vh;display:flex;justify-content:center}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#app{width:100%;max-width:540px;min-height:100vh;padding:14px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+#app{width:100%;max-width:540px;min-height:100vh;padding:14px 16px calc(60px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
 .screen{display:none;flex-direction:column;gap:12px;flex:1}.screen.on{display:flex}
 button{font:inherit;color:inherit;cursor:pointer}
 .btn{border:3px solid var(--ink);background:var(--teal);color:#fff;border-radius:24px;padding:16px 20px;font-size:21px;font-weight:700;box-shadow:0 4px 0 var(--ink);min-height:76px}
