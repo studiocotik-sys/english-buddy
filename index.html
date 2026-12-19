@@ -55,7 +55,8 @@ h1{font-size:30px;margin:0}h2{font-size:26px;margin:0}
 
 <section id="talk" class="screen">
 <style>
-#talk .stage{background:var(--lav);border:3px solid var(--ink);border-radius:24px;padding:10px;text-align:center}
+#talk .stage{background:var(--lav);border:3px solid var(--ink);border-radius:24px;padding:6px;text-align:center;position:sticky;top:0;z-index:5}
+#talk .stage canvas{width:150px!important;height:150px!important}
 #bubble{direction:ltr;text-align:left;background:#fff;border:3px solid var(--ink);border-radius:22px;padding:12px 14px;font-size:21px;min-height:92px}
 #hint{font-size:16px;opacity:.8;direction:rtl;text-align:right;min-height:22px}
 #slots{display:flex;gap:8px}
@@ -75,7 +76,7 @@ h1{font-size:30px;margin:0}h2{font-size:26px;margin:0}
 <div id="mCard" style="display:flex;align-items:center;gap:10px;background:var(--sun);border:3px solid var(--ink);border-radius:18px;padding:8px 12px"><span style="font-weight:700">המשימה:</span><span id="mLine" style="direction:ltr;font-weight:700;flex:1"></span><button class="btn alt" id="replayM" style="min-height:44px;padding:4px 12px;font-size:20px" aria-label="listen">🔊</button></div>
 <div id="bubble" aria-live="polite">…</div>
 <div style="display:flex;gap:8px;align-items:center;justify-content:space-between"><button class="btn alt" id="replay" style="min-height:44px;padding:4px 14px;font-size:18px">🔊 עוד פעם</button><label style="font-size:17px"><input type="checkbox" id="auto" checked> אפשר לענות בקול בלי ללחוץ</label></div>
-<div style="display:flex;gap:8px;align-items:center;justify-content:space-between"><label style="font-size:17px"><input type="checkbox" id="heOn" checked> גם בעברית בקול</label><button class="btn alt" id="langBtn" style="min-height:44px;padding:4px 14px;font-size:18px">🎤 עונה ב: אנגלית</button></div>
+<div style="display:flex;gap:8px;align-items:center;justify-content:space-between"><label style="font-size:17px"><input type="checkbox" id="heOn" checked> גם בעברית בקול</label><button class="btn alt" id="langBtn" style="min-height:44px;padding:4px 14px;font-size:18px">🇺🇸 מדבר אנגלית (לחץ לעברית)</button></div>
 <div id="hint"></div>
 <div id="slots"><div></div><div></div><div></div></div>
 <div id="micWrap">
@@ -307,13 +308,21 @@ function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.to
 
 let mission=MISSIONS[0],turns=0,stars=0,words=[],history=[],busy=false,listening=false,heardText='',nick='';
 let dict=null,tts=null,sample=null,micReady=false,lastSpoken='';
-function speakNative(text,lang){return new Promise(res=>{try{const u=new SpeechSynthesisUtterance(text);u.lang=lang==='he'?'he-IL':'en-US';u.rate=0.85;u.onend=u.onerror=()=>res();speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){res()}})}
+function heVoice(){try{return speechSynthesis.getVoices().find(v=>/^(he|iw)/i.test(v.lang))||null}catch(e){return null}}
+function googleTts(text,tl){return new Promise(res=>{try{const a=new Audio('https://translate.google.com/translate_tts?ie=UTF8&client=tw-ob&tl='+tl+'&q='+encodeURIComponent(text));a.onended=a.onerror=()=>res();a.play().catch(()=>res());window.__aud=a}catch(e){res()}})}
+function speakNative(text,lang){
+ if(lang==='he'&&!heVoice())return googleTts(text,'iw');
+ return new Promise(res=>{try{const u=new SpeechSynthesisUtterance(text);u.lang=lang==='he'?'he-IL':'en-US';
+  if(lang==='he'){const v=heVoice();if(v)u.voice=v}
+  u.rate=0.85;let done=false;const fin=()=>{if(!done){done=true;res()}};u.onend=u.onerror=fin;setTimeout(fin,15000);speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){res()}})}
+try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+let heMode=false,lastHe='';
 let micLang='en-US';
 async function say(text,lang){lang=lang||'en';if(lang==='en')lastSpoken=text;
  if(!tts&&typeof capP!=='undefined'){tts=await Promise.race([capP.tts,new Promise(r=>setTimeout(()=>r(null),4000))])}
  if(tts){try{await tts.speak(text,{language:lang,rate:0.9});return}catch(e){}}
  if(window.speechSynthesis)await speakNative(text,lang)}
-function stopSay(){try{tts&&tts.stop()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}}
+function stopSay(){try{window.__aud&&window.__aud.pause()}catch(e){}try{tts&&tts.stop()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}}
 function listenNow(){if(!dict||busy||listening)return;heardText='';dict.start().catch(()=>{})}
 
 function renderHome(){
@@ -356,12 +365,12 @@ async function teacherTurn(childText,intro){
  if(childText!==null){history.push({r:'k',t:childText});turns++;
   const add=1+((out.childWords|0)>=4?1:0);stars+=add;$('talkStars').textContent='⭐ '+stars;}
  const reply=String(out.reply||'Hello!');history.push({r:'p',t:reply});
- $('bubble').textContent=reply;const heLine=String(out.he||'');$('hint').textContent=(heLine?'🇮🇱 '+heLine:'')+(out.hebrewHint?'  💡 '+out.hebrewHint:'')+(out.tellGrownUp?'  כדאי לספר על זה להורה 💛':'');
+ $('bubble').textContent=reply;const heLine=String(out.he||'');lastHe=heLine;$('hint').textContent=(heLine?'🇮🇱 '+heLine:'')+(out.hebrewHint?'  💡 '+out.hebrewHint:'')+(out.tellGrownUp?'  כדאי לספר על זה להורה 💛':'');
  if(out.newWord&&!words.find(w=>w.en.toLowerCase()===String(out.newWord).toLowerCase())){words.push({en:String(out.newWord),he:out.newWordHe?String(out.newWordHe):''});renderSlots()}
  setMood('speak','עכשיו אני מדבר');
  if(intro){await say('Today\'s mission. '+mission.line)}
- await say(reply,'en');
- if(heLine&&$('heOn').checked){await say(heLine,'he')}
+ if(!heMode)await say(reply,'en');
+ if(heLine&&(heMode||$('heOn').checked)){await say(heLine,'he')}
  busy=false;$('mic').disabled=false;
  if(turns>=6){finish();return}
  setMood('ready','עכשיו תורך');
@@ -378,8 +387,14 @@ $('mic').onclick=()=>{
  stopSay();heardText='';
  dict.start().catch(e=>{$('status').textContent='המיקרופון לא זמין כאן, אפשר להקליד'});
 };
-$('langBtn').onclick=()=>{micLang=micLang==='en-US'?'he-IL':'en-US';$('langBtn').textContent='🎤 עונה ב: '+(micLang==='en-US'?'אנגלית':'עברית')};
-$('replay').onclick=()=>{if(lastSpoken&&!busy){stopSay();say(lastSpoken)}};
+$('langBtn').onclick=async()=>{
+ heMode=!heMode;micLang=heMode?'he-IL':'en-US';
+ $('langBtn').textContent=heMode?'🇮🇱 מדבר עברית (לחץ לאנגלית)':'🇺🇸 מדבר אנגלית (לחץ לעברית)';
+ if(busy)return;stopSay();
+ if(heMode&&lastHe){busy=true;setMood('speak','עכשיו אני מדבר');await say(lastHe,'he');busy=false;setMood('ready','עכשיו תורך')}
+ else if(!heMode&&lastSpoken){busy=true;setMood('speak','עכשיו אני מדבר');await say(lastSpoken,'en');busy=false;setMood('ready','עכשיו תורך')}
+};
+$('replay').onclick=async()=>{if(busy)return;stopSay();busy=true;setMood('speak','עכשיו אני מדבר');if(heMode&&lastHe)await say(lastHe,'he');else if(lastSpoken)await say(lastSpoken,'en');busy=false;setMood('ready','עכשיו תורך')};
 $('replayM').onclick=()=>{stopSay();say('Today\'s mission. '+mission.line)};
 $('finish').onclick=()=>finish();
 $('back').onclick=()=>{stopSay();renderHome();show('home')};
