@@ -117,19 +117,22 @@ if(typeof claude==='undefined'){window.claude={use:async n=>{
 /* Pip 3D: a real-time raymarched baby dragon, no libraries. */
 const Pip3D=(()=>{
 const FS=`precision highp float;
-uniform vec2 uRes;uniform float uT,uMouth,uBlink,uMood,uJump,uTurn;
+uniform vec2 uRes;uniform float uT,uMouth,uBlink,uMood,uJump,uTurn,uEye,uArms,uShake;uniform vec2 uHead;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
 float sdE(vec3 p,vec3 r){float k0=length(p/r);float k1=length(p/(r*r));return k0*(k0-1.)/max(k1,1e-4);}
 float sdCap(vec3 p,vec3 a,vec3 b,float r1,float r2){vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h)-mix(r1,r2,h);}
 float sdTor(vec3 p,vec2 t){return length(vec2(length(p.xz)-t.x,p.y))-t.y;}
+vec3 headP(vec3 p){vec3 ph=p-vec3(0,.62,.05);
+ float tilt=(uMood>.5&&uMood<1.5)?.18:((uMood>2.5&&uMood<3.5)?-.1:.03*sin(uT*1.3));
+ ph.xy=rot(tilt)*ph.xy;ph.xz=rot(uHead.x)*ph.xz;ph.yz=rot(uHead.y)*ph.yz;return ph;}
 float bobv(){return .04*sin(uT*2.)+uJump;}
 vec2 um(vec2 a,float d,float id){return d<a.x?vec2(d,id):a;}
 vec3 eyeC(float s){return vec3(s*.33,.1,.68);}
 vec2 map(vec3 p){
- p.xz=rot(uTurn)*p.xz; p.y-=bobv();
+ p.xz=rot(uTurn)*p.xz; p.y-=bobv(); p.x+=.03*sin(uT*45.)*uShake;
  float wave=(uMood<.5||(uMood>1.5&&uMood<2.5))?1.:0.;
- float cel=step(4.5,uMood);
+ float cel=max(step(4.5,uMood),uArms);
  vec3 hL=mix(vec3(-.98,-.62,.35),vec3(-.9,.45+.1*sin(uT*9.),.3),cel);
  vec3 hR=mix(vec3(.98,-.62,.35),vec3(1.05,.18+.14*sin(uT*7.),.4),wave);
  if(uMood>.5&&uMood<1.5)hR=vec3(.95,.72,.3);
@@ -137,8 +140,7 @@ vec2 map(vec3 p){
  hR=mix(hR,vec3(.9,.45+.1*sin(uT*9.+1.),.3),cel);
  vec3 pb=p-vec3(0,-.6,0);
  float body=sdE(pb,vec3(.78,.85,.72));
- float tilt=(uMood>.5&&uMood<1.5)?.18:((uMood>2.5&&uMood<3.5)?-.1:.03*sin(uT*1.3));
- vec3 ph=p-vec3(0,.62,.05); ph.xy=rot(tilt)*ph.xy;
+ vec3 ph=headP(p);
  float head=sdE(ph,vec3(.86,.78,.8));
  float d=smin(body,head,.22);
  d=smin(d,sdE(ph-vec3(0,-.2,.62),vec3(.4,.3,.34)),.12);
@@ -165,7 +167,7 @@ vec2 map(vec3 p){
  // eyes
  float bl=1.-.92*uBlink;
  for(int i=0;i<2;i++){float s=i==0?-1.:1.;
-  r=um(r,sdE(ph-eyeC(s),vec3(.19,.22*bl,.15)),3.);}
+  r=um(r,sdE(ph-eyeC(s),vec3(.19*uEye,.22*bl*uEye,.15)),3.);}
  // scarf
  vec3 ps=p-vec3(0,.1,.06);ps.y*=1.15;
  r=um(r,sdTor(ps,vec2(.64,.17)),5.);
@@ -188,7 +190,7 @@ void main(){
  vec3 tq=vec3(.03,.5,.47),cream=vec3(1.,.9,.7);
  vec3 base=tq;
  // object-space point for texturing
- vec3 po=p;po.xz=rot(uTurn)*po.xz;po.y-=bobv();
+ vec3 po=p;po.xz=rot(uTurn)*po.xz;po.y-=bobv();po.x+=.03*sin(uT*45.)*uShake;
  vec3 pb=po-vec3(0,-.6,0);
  if(id==1.){ // spots
   float sp=sin(po.x*9.)*sin(po.y*9.)*sin(po.z*9.);
@@ -201,14 +203,13 @@ void main(){
  else if(id==7.)base=vec3(.55,.08,.1);
  else if(id==8.)base=vec3(.95,.45,.5);
  if(id==3.){ // pupil
-  float tilt=(uMood>.5&&uMood<1.5)?.18:((uMood>2.5&&uMood<3.5)?-.1:.03*sin(uT*1.3));
-  vec3 ph=po-vec3(0,.62,.05);ph.xy=rot(tilt)*ph.xy;
+  vec3 ph=headP(po);
   float s=ph.x<0.?-1.:1.;
   vec3 e=ph-eyeC(s);
   vec2 look=vec2(0.,0.);
   if(uMood>2.5&&uMood<3.5)look=vec2(-.04,.08);
   if(uMood>.5&&uMood<1.5)look=vec2(.05,0.);
-  float pd=length((e.xy-look)/vec2(.12,.15));
+  float pd=length((e.xy-look)/vec2(.12,.15)*uEye);
   if(pd<1.&&e.z>0.){base=vec3(.1,.08,.25);if(length(e.xy-look-vec2(.04,.05))<.035)base=vec3(1.);}
  }
  vec3 L=normalize(vec3(.5,.8,.7));
@@ -223,7 +224,7 @@ void main(){
  gl_FragColor=vec4(col,1.);
 }`;
 const VS='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
-let canvas,gl,prog,U={},ok=false,mood=0,mouth=0,mouthT=0,speaking=false,blink=0,nextBlink=2,jump=0,jumpV=0,turn=0,raf=0,last=0,t0=performance.now();
+let E={name:'',until:0},eye=1,arms=0,shake=0,hy=0,hp=0,hyT=0,hpT=0,nextLook=1,nextNod=0,holdMouth=-1,canvas,gl,prog,U={},ok=false,mood=0,mouth=0,mouthT=0,speaking=false,blink=0,nextBlink=2,jump=0,jumpV=0,turn=0,raf=0,last=0,t0=performance.now();
 function init(){
  try{
   canvas=document.createElement('canvas');
@@ -238,7 +239,7 @@ function init(){
   gl.useProgram(prog);
   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const loc=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-  ['uRes','uT','uMouth','uBlink','uMood','uJump','uTurn'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+  ['uRes','uT','uMouth','uBlink','uMood','uJump','uTurn','uEye','uArms','uShake','uHead'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
   gl.viewport(0,0,sz,sz);ok=true;
  }catch(e){ok=false;window.__pipErr=String(e)}
 }
@@ -247,18 +248,34 @@ function frame(now){
  if(!canvas||!canvas.isConnected)return;
  const dt=Math.min(.05,(now-last)/1000||.016);last=now;const t=(now-t0)/1000;
  // mouth
+ const emoNow=performance.now()<E.until?E.name:'';
+ let eT=1,aT=0,sT=0,bH=0;holdMouth=-1;
+ if(emoNow==='excited'){aT=.9;eT=1.1;holdMouth=.7}
+ else if(emoNow==='surprised'){eT=1.35;aT=.35;holdMouth=.55}
+ else if(emoNow==='laughing'){sT=1;bH=.55;holdMouth=.65}
+ else if(emoNow==='proud'){aT=.15;eT=1.05;hpT=-.12}
+ else if(emoNow==='curious'){hpT=.12;hyT=.25}
+ else if(emoNow==='happy'){holdMouth=.25}
+ const k=Math.min(1,dt*10);eye+=(eT-eye)*k;arms+=(aT-arms)*k;shake+=(sT-shake)*k;
+ // idle micro-movements: the head wanders, nods while talking
+ nextLook-=dt;if(nextLook<0){const sp=speaking;hyT=(Math.random()-.5)*(sp?.5:.7);hpT=(Math.random()-.5)*.2;nextLook=(sp?.8:1.5)+Math.random()*(sp?1:2.2)}
+ if(mood===1){hyT=0;hpT=.04}
+ if(speaking){hpT+=.05*Math.sin(t*5)}
+ hy+=(hyT-hy)*Math.min(1,dt*4);hp+=(hpT-hp)*Math.min(1,dt*5);
  mouthT=speaking?(.25+.75*Math.abs(Math.sin(t*13))*(.55+.45*Math.abs(Math.sin(t*4.1+1))))*(Math.sin(t*2.3)>-.85?1:.1):0;
  mouth+=(mouthT-mouth)*Math.min(1,dt*18);
- if(mood===2&&!speaking)mouth+=(0.35-mouth)*Math.min(1,dt*8);
+ if(!speaking&&holdMouth>=0)mouth+=(holdMouth-mouth)*Math.min(1,dt*10);
+ else if(mood===2&&!speaking)mouth+=(0.35-mouth)*Math.min(1,dt*8);
  // blink
  nextBlink-=dt;if(nextBlink<0){blink=1;nextBlink=2+Math.random()*3}
- blink=Math.max(0,blink-dt*7);
+ blink=Math.max(0,blink-dt*7);if(bH>0)blink=Math.max(blink,bH);
  // jump (heard / celebrate)
  if(mood===5&&jump<=0.001&&jumpV===0)jumpV=2.4;
  if(jumpV!==0||jump>0){jumpV-=7*dt;jump+=jumpV*dt;if(jump<=0){jump=0;jumpV=0;if(mood===5)jumpV=2.2}}
  turn=.28*Math.sin(t*.7);
  gl.uniform2f(U.uRes,canvas.width,canvas.height);
  gl.uniform1f(U.uT,t);gl.uniform1f(U.uMouth,Math.min(1,mouth));gl.uniform1f(U.uBlink,blink);
+ gl.uniform1f(U.uEye,eye);gl.uniform1f(U.uArms,arms);gl.uniform1f(U.uShake,shake);gl.uniform2f(U.uHead,hy,hp);
  gl.uniform1f(U.uMood,mood);gl.uniform1f(U.uJump,jump*.35);gl.uniform1f(U.uTurn,turn);
  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);
 }
@@ -269,11 +286,12 @@ return{
   if(!ok)return false;
   if(canvas.parentNode!==el){el.innerHTML='';el.appendChild(canvas)}
   mood=MOODS[name]??0;speaking=name==='speak';
-  if(name==='heard'&&!jump){jumpV=1.6}
+  if(name==='heard'&&!jump){jumpV=.9}
   if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}
   return true;
  },
  set(name){mood=MOODS[name]??0;speaking=name==='speak'},
+ emote(name,ms){E={name:name||'',until:performance.now()+(ms||2200)};if(name==='excited'||name==='surprised'||name==='proud'){if(!jump)jumpV=name==='excited'?2.2:1.4}},
  frameNow(){frame(performance.now())},
  get ok(){return ok}
 };})();
@@ -318,7 +336,7 @@ function speakNative(text,lang){
 try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
 let heMode=false,lastHe='';
 let micLang='en-US';
-async function say(text,lang){lang=lang||'en';if(lang==='en')lastSpoken=text;
+async function say(text,lang,skip){lang=lang||'en';if(lang==='en'&&!skip)lastSpoken=text;
  if(!tts&&typeof capP!=='undefined'){tts=await Promise.race([capP.tts,new Promise(r=>setTimeout(()=>r(null),4000))])}
  if(tts){try{await tts.speak(text,{language:lang,rate:0.9});return}catch(e){}}
  if(window.speechSynthesis)await speakNative(text,lang)}
@@ -350,22 +368,25 @@ const LEVELS=[
 {name:'A1 Core I (Israeli grades 4 to mid-5)',rule:'The child is a beginner. Use very common words (about 600 words, personal topics: family, home, school, food, hobbies, weather). Use short sentences of 4-8 words. Allowed grammar: verb to be, there is/there are, present simple, can for ability, imperatives, simple possessives. Aim for functions like: give personal facts, say likes and dislikes, describe people and things, ask and answer simple questions about daily routine, order food, ask for repetition.'},
 {name:'A1 Core II (Israeli grades mid-5 to 6)',rule:'The child is a stronger beginner. Use common words (about 1000 words, topics: daily routine, hobbies, places, weather, shopping, plans). Use short sentences of 5-10 words. Allowed grammar: present simple and progressive, past simple (regular and common irregular verbs), going to, will, comparatives, can/must. Aim for functions like: describe appearance, location and possessions, talk about yesterday and tomorrow, make requests, retell a short event, ask for spelling or time.'}];
 const SYS=()=>{const L=LEVELS[+(store.level||0)];return `You are Pip, a friendly baby dragon who teaches English to Israeli children in elementary school, following the Israeli Ministry of Education English curriculum (CEFR-aligned), level: ${L.name}. ${L.rule} The child's nickname is "${nick}". Today's topic: ${mission.en}.
-Rules: speak mostly through listening and speaking, never ask the child to read or write long text. Use 1-2 short sentences, then ask ONE easy question. Be warm and encouraging. NEVER say the child is wrong and never list mistakes. If the child made a mistake, say the correct version naturally inside your reply (a gentle recast). Introduce at most one new easy word per turn that fits the topic (newWord, with a short Hebrew translation in newWordHe). If the child writes Hebrew or seems stuck, reply in simple English and put a short Hebrew hint in hebrewHint. Never ask for or accept personal details (full name, address, school, phone, photos). Keep every topic child-safe; if the child mentions something sad, scary or unsafe, answer kindly in one sentence and set tellGrownUp to true.
-Also give "he": one short, simple Hebrew sentence that explains or translates your reply for a child (always fill it, 5-12 words, no transliteration). If the child writes in Hebrew, still reply in simple English and let "he" briefly acknowledge what they said in Hebrew. Return ONLY JSON: {"reply":string,"he":string,"newWord":string|null,"newWordHe":string|null,"hebrewHint":string|null,"childWords":number,"tellGrownUp":boolean}. childWords = number of English words the child said in the last message (0 at the start).`};
+Rules: you are talking out loud like a friend on a voice call, not writing. Be light, playful and quick. Use natural spoken English with contractions and little reactions like Oh!, Wow!, Hmm, Ha ha, Nice one! Keep it to ONE short sentence (max 10 words) plus ONE easy question. React to exactly what the child just said first. Never lecture. Never ask the child to read or write. Be warm and encouraging. NEVER say the child is wrong and never list mistakes. If the child made a mistake, say the correct version naturally inside your reply (a gentle recast). Introduce at most one new easy word per turn that fits the topic (newWord, with a short Hebrew translation in newWordHe). If the child writes Hebrew or seems stuck, reply in simple English and put a short Hebrew hint in hebrewHint. Never ask for or accept personal details (full name, address, school, phone, photos). Keep every topic child-safe; if the child mentions something sad, scary or unsafe, answer kindly in one sentence and set tellGrownUp to true.
+Also give "emotion": exactly one of happy, excited, surprised, laughing, curious, proud, thinking, calm, matching your reaction to what the child said. Also give "he": one short, casual spoken-Hebrew sentence (the way an Israeli friend would say it out loud) that explains or translates your reply for a child (always fill it, 4-10 words, no transliteration). If the child writes in Hebrew, still reply in simple English and let "he" briefly acknowledge what they said in Hebrew. Return ONLY JSON: {"reply":string,"he":string,"emotion":string,"newWord":string|null,"newWordHe":string|null,"hebrewHint":string|null,"childWords":number,"tellGrownUp":boolean}. childWords = number of English words the child said in the last message (0 at the start).`};
 
 async function teacherTurn(childText,intro){
  busy=true;$('mic').disabled=true;setMood('think','רגע, אני חושב');
  if(!sample){$('bubble').textContent='…';sample=await Promise.race([capP.sample,new Promise(r=>setTimeout(()=>r(null),25000))])}
  if(!sample){busy=false;$('mic').disabled=false;setMood('ready','Claude לא זמין כאן');$('bubble').textContent='Claude is not available in this view.';setDiag();return}
+ let fp=null;
+ if(childText!==null){const F=['Mm-hm!','Oh!','Ooh, nice!','I see!','Ha, cool!','Okay!'];fp=(async()=>{setMood('speak','אני מקשיב לך');await say(F[Math.floor(Math.random()*F.length)],'en',true);setMood('think','רגע, אני חושב')})();try{Pip3D.emote('curious',1200)}catch(e){}}
  const convo=history.map(h=>(h.r==='k'?'Child: ':'Pip: ')+h.t).join('\n');
  const prompt=SYS()+'\n\nConversation so far:\n'+(convo||'(none)')+'\n\n'+(childText===null?'Start the conversation: greet the child by nickname and ask the first easy question.':'Child: '+childText);
  let out;
  try{out=await sample.json(prompt,{modelTier:'default',cache:false})}
  catch(e){busy=false;$('mic').disabled=false;setMood('ready',e&&e.message==='nokey'?'חסר מפתח, להורה: להזין למעלה בדף הבית':'משהו השתבש, ננסה שוב');$('bubble').textContent='Oops! Let us try again.';return}
+ if(fp)await fp;
  if(childText!==null){history.push({r:'k',t:childText});turns++;
   const add=1+((out.childWords|0)>=4?1:0);stars+=add;$('talkStars').textContent='⭐ '+stars;}
  const reply=String(out.reply||'Hello!');history.push({r:'p',t:reply});
- $('bubble').textContent=reply;const heLine=String(out.he||'');lastHe=heLine;$('hint').textContent=(heLine?'🇮🇱 '+heLine:'')+(out.hebrewHint?'  💡 '+out.hebrewHint:'')+(out.tellGrownUp?'  כדאי לספר על זה להורה 💛':'');
+ $('bubble').textContent=reply;const heLine=String(out.he||'');lastHe=heLine;try{Pip3D.emote(String(out.emotion||'happy'),2600)}catch(e){}$('hint').textContent=(heLine?'🇮🇱 '+heLine:'')+(out.hebrewHint?'  💡 '+out.hebrewHint:'')+(out.tellGrownUp?'  כדאי לספר על זה להורה 💛':'');
  if(out.newWord&&!words.find(w=>w.en.toLowerCase()===String(out.newWord).toLowerCase())){words.push({en:String(out.newWord),he:out.newWordHe?String(out.newWordHe):''});renderSlots()}
  setMood('speak','עכשיו אני מדבר');
  if(intro){await say('Today\'s mission. '+mission.line)}
