@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>פיפ – מבחן שיחה באנגלית</title>
+<meta name="claude:search" content="Prototype of a kids' English speaking app. A child taps a big microphone button and talks with Pip, a friendly dragon teacher who answers aloud, gently recasts mistakes, teaches new words and awards stars. Warm cream and teal storybook look, Hebrew interface with English conversation. Also called English buddy, speaking practice game, AI English tutor for kids.">
+<style>
+:root{--cream:#FFF8ED;--ink:#29264F;--teal:#087F79;--mint:#BCF3DF;--sun:#FFD45C;--lav:#E6DFFF;--melon:#F47C79}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:Rubik,system-ui,sans-serif;font-size:19px;min-height:100vh;display:flex;justify-content:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{width:100%;max-width:540px;min-height:100vh;padding:14px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+.screen{display:none;flex-direction:column;gap:12px;flex:1}.screen.on{display:flex}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{border:3px solid var(--ink);background:var(--teal);color:#fff;border-radius:24px;padding:16px 20px;font-size:21px;font-weight:700;box-shadow:0 4px 0 var(--ink);min-height:76px}
+.btn.alt{background:#fff;color:var(--ink)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.card{background:#fff;border:3px solid var(--ink);border-radius:24px;padding:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.stars{background:var(--sun);border:3px solid var(--ink);border-radius:20px;padding:4px 14px;font-weight:700}
+.tag{font-size:14px;background:var(--lav);border-radius:12px;padding:2px 10px}
+h1{font-size:30px;margin:0}h2{font-size:26px;margin:0}
+</style>
+</head>
+<body>
+<div id="app">
+
+<section id="home" class="screen on">
+<style>
+#home .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#home .m{background:var(--lav);border:3px solid var(--ink);border-radius:24px;min-height:110px;font-size:20px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+#home .m span{font-size:38px}
+#home input{font:inherit;border:3px solid var(--ink);border-radius:18px;padding:12px;width:100%}
+#weekly{display:flex;gap:10px;justify-content:center;font-size:34px}
+</style>
+<div class="top"><span class="tag">גרסת ניסוי · עיצוב הדמות זמני</span><span class="stars" id="homeStars">⭐ 0</span></div>
+<div id="homeDragon" style="text-align:center"></div>
+<h1 style="text-align:center">!Hi, I'm Pip</h1>
+<div class="card"><label for="nick">איך לקרוא לך? (כינוי בלבד, בלי שם מלא)</label><input id="nick" maxlength="12" autocomplete="off"></div>
+<div class="card"><label for="level">באיזו כיתה את/ה?</label>
+<select id="level" style="font:inherit;border:3px solid var(--ink);border-radius:18px;padding:12px;width:100%;background:#fff">
+<option value="0">כיתה ג׳ (או תחילת ד׳)</option>
+<option value="1">כיתות ד׳–ה׳ (אמצע)</option>
+<option value="2">כיתות ה׳–ו׳</option>
+</select></div>
+<div class="card"><label for="apikey">מפתח Anthropic (להורה, נשמר רק בטלפון הזה)</label>
+<input id="apikey" type="password" autocomplete="off" placeholder="sk-ant-..." style="font:inherit;direction:ltr;border:3px solid var(--ink);border-radius:18px;padding:10px;width:100%;box-sizing:border-box;background:#fff">
+<div id="keyState" style="font-size:14px;opacity:.75;margin-top:4px"></div></div>
+<div class="card" style="text-align:center"><div>היעד השבועי: 4 ימים</div><div id="weekly"></div></div>
+<h2>בחרו משימה</h2>
+<div class="grid" id="missions"></div>
+<p style="font-size:14px;opacity:.75;margin:0">הדיבור והתשובות מעובדים על ידי Claude. אל תגידו פרטים אישיים. הניסוי מיועד להורה שבודק.</p>
+</section>
+
+<section id="talk" class="screen">
+<style>
+#talk .stage{background:var(--lav);border:3px solid var(--ink);border-radius:24px;padding:10px;text-align:center}
+#bubble{direction:ltr;text-align:left;background:#fff;border:3px solid var(--ink);border-radius:22px;padding:12px 14px;font-size:21px;min-height:92px}
+#hint{font-size:16px;opacity:.8;direction:rtl;text-align:right;min-height:22px}
+#slots{display:flex;gap:8px}
+#slots div{flex:1;direction:ltr;text-align:center;border:3px dashed var(--ink);border-radius:16px;padding:8px 2px;font-size:18px;font-weight:600;min-height:48px;background:#fff}
+#slots div.full{border-style:solid;background:var(--sun)}
+#micWrap{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:auto}
+#status{font-weight:700;font-size:21px;min-height:30px}
+#mic{width:104px;height:104px;border-radius:50%;border:4px solid var(--ink);background:var(--teal);font-size:46px;box-shadow:0 5px 0 var(--ink);transition:background .2s,transform .2s}
+#mic.listen{background:var(--mint);transform:scale(1.08)}
+#mic:disabled{opacity:.5}
+#typeRow{display:flex;gap:8px;width:100%}
+#typeRow input{flex:1;font:inherit;direction:ltr;border:3px solid var(--ink);border-radius:18px;padding:10px}
+#typeRow button{min-height:48px;padding:6px 16px;font-size:18px}
+</style>
+<div class="top"><button class="btn alt" id="back" style="min-height:52px;padding:6px 16px;font-size:18px">⟵ יציאה</button><span id="mTitle" style="font-weight:700"></span><span class="stars" id="talkStars">⭐ 0</span></div>
+<div class="stage" id="stage"></div>
+<div id="mCard" style="display:flex;align-items:center;gap:10px;background:var(--sun);border:3px solid var(--ink);border-radius:18px;padding:8px 12px"><span style="font-weight:700">המשימה:</span><span id="mLine" style="direction:ltr;font-weight:700;flex:1"></span><button class="btn alt" id="replayM" style="min-height:44px;padding:4px 12px;font-size:20px" aria-label="listen">🔊</button></div>
+<div id="bubble" aria-live="polite">…</div>
+<div style="display:flex;gap:8px;align-items:center;justify-content:space-between"><button class="btn alt" id="replay" style="min-height:44px;padding:4px 14px;font-size:18px">🔊 עוד פעם</button><label style="font-size:17px"><input type="checkbox" id="auto" checked> אפשר לענות בקול בלי ללחוץ</label></div>
+<div id="hint"></div>
+<div id="slots"><div></div><div></div><div></div></div>
+<div id="micWrap">
+<div id="status">עכשיו תורך</div>
+<button id="mic" aria-label="microphone">🎤</button>
+<div id="typeRow"><input id="typed" placeholder="Type here if the mic does not work" autocomplete="off"><button class="btn alt" id="send">שלח</button></div>
+<button class="btn alt" id="finish" style="min-height:52px;font-size:18px;padding:6px 16px">סיימנו להיום</button>
+</div>
+</section>
+
+<section id="reward" class="screen">
+<style>
+#reward .w{display:flex;gap:10px;flex-wrap:wrap;direction:ltr;justify-content:center}
+#reward .w span{background:var(--sun);border:3px solid var(--ink);border-radius:16px;padding:8px 14px;font-weight:700}
+</style>
+<div id="rDragon" style="text-align:center"></div>
+<h1 style="text-align:center" id="rTitle"></h1>
+<div class="card" style="text-align:center"><div id="rWords" class="w"></div><div id="rNoWords">עוד לא נאספו מילים הפעם</div></div>
+<div class="card" style="text-align:center"><div id="rWeek"></div><div id="rBest"></div></div>
+<div class="card" style="text-align:center"><div>מתנה יומית</div><div id="gift" style="font-size:54px"></div></div>
+<button class="btn" id="again">עוד שיחה</button>
+<button class="btn alt" id="home2">חזרה הביתה</button>
+</section>
+
+</div>
+<script>
+const $=id=>document.getElementById(id);
+if(typeof claude==='undefined'){window.claude={use:async n=>{
+ if(n!=='sample')return null;
+ return {json:async(prompt)=>{
+  const key=(localStorage.getItem('eb_key')||'').trim();
+  if(!key)throw new Error('nokey');
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+   body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:500,messages:[{role:'user',content:prompt}]})});
+  if(!r.ok)throw new Error('api '+r.status);
+  const d=await r.json();const t=(d.content&&d.content[0]&&d.content[0].text)||'';
+  const m=t.match(/\{[\s\S]*\}/);return JSON.parse(m?m[0]:t)}}}}}
+const MISSIONS=[{id:'free',icon:'💬',he:'שיחה חופשית',line:"Let's chat about anything fun!",en:'free chat about anything fun for kids: hobbies, food, animals, school day'},
+{id:'pets',icon:'🐾',he:'חיות מחמד',line:"Let's talk about pets and animals!",en:'pets and animals'},{id:'rest',icon:'🍕',he:'במסעדה',line:"Let's order food in a restaurant!",en:'ordering food in a restaurant'},
+{id:'space',icon:'🚀',he:'בחלל',line:"Let's fly to space!",en:'a trip to space: planets, rockets, stars'},{id:'sport',icon:'⚽',he:'במגרש',line:"Let's talk about sports and games!",en:'sports and playing outside'}];
+const GIFTS=['🦄','🚀','🎸','🐙','🌈','🍩','🦖','🧸'];
+let store={};try{store=JSON.parse(localStorage.getItem('eb')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('eb',JSON.stringify(store))}catch(e){}};
+store.days=store.days||[];store.best=store.best||0;store.total=store.total||0;
+const today=()=>new Date().toISOString().slice(0,10);
+function weekStart(){const d=new Date();d.setDate(d.getDate()-d.getDay());return d.toISOString().slice(0,10)}
+const weekDays=()=>store.days.filter(x=>x>=weekStart());
+
+function dragon(mood){
+ const m={ready:'M62 112 Q80 128 98 112',listen:'M70 114 Q80 120 90 114',heard:'M60 108 Q80 134 100 108',think:'M72 116 H88',speak:'M66 110 Q80 132 94 110 Z'}[mood]||'';
+ const brow=mood==='think'?'M52 66 L72 60 M108 60 L88 66':'M52 62 L72 66 M108 62 L88 66';
+ return `<svg viewBox="0 0 160 170" width="150" role="img" aria-label="Pip the dragon">
+ <path d="M30 100 Q4 70 28 60 Q34 84 46 96Z M130 100 Q156 70 132 60 Q126 84 114 96Z" fill="#43B5AC" stroke="#29264F" stroke-width="4"/>
+ <ellipse cx="80" cy="112" rx="52" ry="50" fill="#087F79" stroke="#29264F" stroke-width="4"/>
+ <ellipse cx="80" cy="130" rx="32" ry="30" fill="#FFF3D6"/>
+ <circle cx="62" cy="82" r="13" fill="#fff" stroke="#29264F" stroke-width="3"/><circle cx="98" cy="82" r="13" fill="#fff" stroke="#29264F" stroke-width="3"/>
+ <circle cx="${mood==='think'?66:63}" cy="${mood==='think'?78:83}" r="6" fill="#29264F"/><circle cx="${mood==='think'?102:99}" cy="${mood==='think'?78:83}" r="6" fill="#29264F"/>
+ <path d="${brow}" stroke="#29264F" stroke-width="5" stroke-linecap="round" fill="none"/>
+ <path d="${m}" stroke="#29264F" stroke-width="5" stroke-linecap="round" fill="${mood==='speak'?'#F47C79':'none'}"/>
+ <path d="M44 150 Q80 168 116 150 L112 142 Q80 156 48 142Z" fill="#FFD45C" stroke="#29264F" stroke-width="3"/>
+ <path d="M50 50 L42 28 L64 42Z M110 50 L118 28 L96 42Z" fill="#43B5AC" stroke="#29264F" stroke-width="3"/>
+ </svg>`;
+}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
+
+let mission=MISSIONS[0],turns=0,stars=0,words=[],history=[],busy=false,listening=false,heardText='',nick='';
+let dict=null,tts=null,sample=null,micReady=false,lastSpoken='';
+function speakNative(text){return new Promise(res=>{try{const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=0.85;u.onend=u.onerror=()=>res();speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){res()}})}
+async function say(text){lastSpoken=text;
+ if(!tts&&typeof capP!=='undefined'){tts=await Promise.race([capP.tts,new Promise(r=>setTimeout(()=>r(null),4000))])}
+ if(tts){try{await tts.speak(text,{language:'en',rate:0.9});return}catch(e){}}
+ if(window.speechSynthesis)await speakNative(text)}
+function stopSay(){try{tts&&tts.stop()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}}
+function listenNow(){if(!dict||busy||listening)return;heardText='';dict.start().catch(()=>{})}
+
+function renderHome(){
+ $('homeDragon').innerHTML=dragon('ready');$('homeStars').textContent='⭐ '+store.total;
+ $('nick').value=store.nick||'';$('level').value=store.level||'0';
+ $('weekly').textContent=[0,1,2,3].map(i=>i<weekDays().length?'⭐':'☆').join(' ');
+ $('missions').innerHTML='';
+ MISSIONS.forEach(m=>{const b=document.createElement('button');b.className='m';b.innerHTML='<span>'+m.icon+'</span>'+m.he;b.onclick=()=>start(m);$('missions').appendChild(b)});
+}
+function setMood(mood,label){$('stage').innerHTML=dragon(mood);$('status').textContent=label;
+ $('mic').classList.toggle('listen',mood==='listen')}
+function renderSlots(){[...$('slots').children].forEach((el,i)=>{const w=words[i];el.textContent=w?w.en+(w.he?' · '+w.he:''):'';el.className=w?'full':''});}
+
+function start(m){
+ nick=($('nick').value||'').trim().slice(0,12)||'friend';store.nick=nick;store.level=$('level').value;save();
+ mission=m;turns=0;stars=0;words=[];history=[];busy=false;
+ $('mTitle').textContent=m.icon+' '+m.he;$('talkStars').textContent='⭐ 0';$('hint').textContent='';renderSlots();show('talk');
+ $('mic').style.display='';
+ $('mLine').textContent=m.line;
+ teacherTurn(null,true);
+}
+
+const LEVELS=[
+{name:'Pre-A1 (Israeli grade 3)',rule:'The child is a near-beginner. Use only very common everyday words (about 200 words: greetings, name, feelings, colors, numbers, animals, family, classroom objects, food). Use sentences of 3-6 words. Aim for functions like: greet, say goodbye, say my name, say how I feel, say please and thank you, answer What is this? with one or two words. Do not use past tense or future. Ask only yes/no or one-word-answer questions.'},
+{name:'A1 Core I (Israeli grades 4 to mid-5)',rule:'The child is a beginner. Use very common words (about 600 words, personal topics: family, home, school, food, hobbies, weather). Use short sentences of 4-8 words. Allowed grammar: verb to be, there is/there are, present simple, can for ability, imperatives, simple possessives. Aim for functions like: give personal facts, say likes and dislikes, describe people and things, ask and answer simple questions about daily routine, order food, ask for repetition.'},
+{name:'A1 Core II (Israeli grades mid-5 to 6)',rule:'The child is a stronger beginner. Use common words (about 1000 words, topics: daily routine, hobbies, places, weather, shopping, plans). Use short sentences of 5-10 words. Allowed grammar: present simple and progressive, past simple (regular and common irregular verbs), going to, will, comparatives, can/must. Aim for functions like: describe appearance, location and possessions, talk about yesterday and tomorrow, make requests, retell a short event, ask for spelling or time.'}];
+const SYS=()=>{const L=LEVELS[+(store.level||0)];return `You are Pip, a friendly baby dragon who teaches English to Israeli children in elementary school, following the Israeli Ministry of Education English curriculum (CEFR-aligned), level: ${L.name}. ${L.rule} The child's nickname is "${nick}". Today's topic: ${mission.en}.
+Rules: speak mostly through listening and speaking, never ask the child to read or write long text. Use 1-2 short sentences, then ask ONE easy question. Be warm and encouraging. NEVER say the child is wrong and never list mistakes. If the child made a mistake, say the correct version naturally inside your reply (a gentle recast). Introduce at most one new easy word per turn that fits the topic (newWord, with a short Hebrew translation in newWordHe). If the child writes Hebrew or seems stuck, reply in simple English and put a short Hebrew hint in hebrewHint. Never ask for or accept personal details (full name, address, school, phone, photos). Keep every topic child-safe; if the child mentions something sad, scary or unsafe, answer kindly in one sentence and set tellGrownUp to true.
+Return ONLY JSON: {"reply":string,"newWord":string|null,"newWordHe":string|null,"hebrewHint":string|null,"childWords":number,"tellGrownUp":boolean}. childWords = number of English words the child said in the last message (0 at the start).`};
+
+async function teacherTurn(childText,intro){
+ busy=true;$('mic').disabled=true;setMood('think','רגע, אני חושב');
+ if(!sample){$('bubble').textContent='…';sample=await Promise.race([capP.sample,new Promise(r=>setTimeout(()=>r(null),25000))])}
+ if(!sample){busy=false;$('mic').disabled=false;setMood('ready','Claude לא זמין כאן');$('bubble').textContent='Claude is not available in this view.';setDiag();return}
+ const convo=history.map(h=>(h.r==='k'?'Child: ':'Pip: ')+h.t).join('\n');
+ const prompt=SYS()+'\n\nConversation so far:\n'+(convo||'(none)')+'\n\n'+(childText===null?'Start the conversation: greet the child by nickname and ask the first easy question.':'Child: '+childText);
+ let out;
+ try{out=await sample.json(prompt,{modelTier:'default',cache:false})}
+ catch(e){busy=false;$('mic').disabled=false;setMood('ready',e&&e.message==='nokey'?'חסר מפתח, להורה: להזין למעלה בדף הבית':'משהו השתבש, ננסה שוב');$('bubble').textContent='Oops! Let us try again.';return}
+ if(childText!==null){history.push({r:'k',t:childText});turns++;
+  const add=1+((out.childWords|0)>=4?1:0);stars+=add;$('talkStars').textContent='⭐ '+stars;}
+ const reply=String(out.reply||'Hello!');history.push({r:'p',t:reply});
+ $('bubble').textContent=reply;$('hint').textContent=out.hebrewHint?'💡 '+out.hebrewHint:(out.tellGrownUp?'כדאי לספר על זה להורה 💛':'');
+ if(out.newWord&&!words.find(w=>w.en.toLowerCase()===String(out.newWord).toLowerCase())){words.push({en:String(out.newWord),he:out.newWordHe?String(out.newWordHe):''});renderSlots()}
+ setMood('speak','עכשיו אני מדבר');
+ if(intro){await say('Today\'s mission. '+mission.line)}
+ await say(reply);
+ busy=false;$('mic').disabled=false;
+ if(turns>=6){finish();return}
+ setMood('ready','עכשיו תורך');
+ if(micReady&&$('auto').checked)listenNow();
+}
+
+function sendText(t){t=(t||'').trim();if(!t||busy)return;$('typed').value='';$('bubble').textContent='🗣 '+t;setMood('heard','שמעתי!');teacherTurn(t)}
+$('send').onclick=()=>sendText($('typed').value);
+$('typed').addEventListener('keydown',e=>{if(e.key==='Enter')sendText($('typed').value)});
+$('mic').onclick=()=>{
+ if(busy)return;
+ if(!dict){$('status').textContent='המיקרופון עוד נטען או לא זמין, אפשר להקליד';return}
+ if(listening){dict.stop().catch(()=>{});return}
+ stopSay();heardText='';
+ dict.start().catch(e=>{$('status').textContent='המיקרופון לא זמין כאן, אפשר להקליד'});
+};
+$('replay').onclick=()=>{if(lastSpoken&&!busy){stopSay();say(lastSpoken)}};
+$('replayM').onclick=()=>{stopSay();say('Today\'s mission. '+mission.line)};
+$('finish').onclick=()=>finish();
+$('back').onclick=()=>{stopSay();renderHome();show('home')};
+
+function finish(){
+ stopSay();
+ if(!store.days.includes(today())&&turns>0){store.days.push(today())}
+ store.total+=stars;store.best=Math.max(store.best,stars);
+ const first=store.gift!==today();if(first&&turns>0){store.gift=today();store.giftIcon=GIFTS[Math.floor(Math.random()*GIFTS.length)]}
+ save();
+ $('rDragon').innerHTML=dragon('heard');
+ $('rTitle').textContent='⭐ '+stars+' כוכבים!';
+ $('rWords').innerHTML='';words.forEach(w=>{const s=document.createElement('span');s.textContent=w.en+(w.he?' · '+w.he:'');$('rWords').appendChild(s)});
+ $('rNoWords').style.display=words.length?'none':'';
+ $('rWeek').textContent='השבוע: '+weekDays().length+' מתוך 4 ימים '+[0,1,2,3].map(i=>i<weekDays().length?'⭐':'☆').join('');
+ $('rBest').textContent='השיא שלי: '+store.best+' כוכבים';
+ $('gift').textContent=store.gift===today()?(store.giftIcon||'🎁'):'🎁';
+ show('reward');
+}
+$('again').onclick=()=>start(mission);
+$('home2').onclick=()=>{renderHome();show('home')};
+
+renderHome();
+(function(){const k=$('apikey'),st=$('keyState');const show=()=>{st.textContent=localStorage.getItem('eb_key')?'המפתח שמור ✓':'עוד לא הוזן מפתח'};
+ k.addEventListener('change',()=>{try{localStorage.setItem('eb_key',k.value.trim())}catch(e){}k.value='';show()});show()})();
+const diagEl=document.createElement('div');diagEl.id='diag';diagEl.style.cssText='font-size:13px;opacity:.7;text-align:center;direction:rtl;margin-top:6px';document.querySelector('.screen.on, #home').parentNode.appendChild(diagEl);
+function setDiag(){diagEl.textContent='שיחה: '+(sample?'✓':'…')+'  קול: '+(tts?'✓ Claude':(window.speechSynthesis?'✓ דפדפן':'✗'))+'  מיקרופון: '+(dict?'✓':'✗ (אפשר להקליד)')}
+window.addEventListener('error',e=>{diagEl.textContent='שגיאה: '+e.message});
+const cap=n=>{let p;try{p=Promise.resolve(claude.use(n))}catch(e){p=Promise.resolve(null)}return p.catch(()=>null)};
+const capP={sample:cap('sample'),tts:cap('tts'),dict:cap('dictation')};
+setDiag();
+capP.sample.then(v=>{sample=v;setDiag()});
+capP.tts.then(v=>{tts=v;setDiag()});
+capP.dict.then(v=>{dict=v;
+ if(!dict){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(SR){const cb={p:()=>{},f:()=>{},s:()=>{}};let r=null;
+   dict={onPartial:f=>cb.p=f,onFinal:f=>cb.f=f,onState:f=>cb.s=f,
+    start(){return new Promise((ok,no)=>{try{r=new SR();r.lang='en-US';r.interimResults=true;r.continuous=false;
+      r.onstart=()=>cb.s({state:'listening'});
+      r.onresult=e=>{let t='',fin=false;for(const x of e.results){t+=x[0].transcript;if(x.isFinal)fin=true}fin?cb.f({text:t}):cb.p({text:t})};
+      r.onerror=e=>{cb.s({state:'idle'});if(e.error==='not-allowed'||e.error==='service-not-allowed')no(e)};
+      r.onend=()=>cb.s({state:'idle'});r.start();ok()}catch(e){no(e)}})},
+    stop(){try{r&&r.stop()}catch(e){}return Promise.resolve()}}}}
+ if(dict){
+  dict.onPartial(({text})=>{if(listening)$('bubble').textContent='🗣 '+text});
+  dict.onFinal(({text})=>{heardText=(heardText+' '+text).trim()});
+  dict.onState(({state})=>{
+   if(state==='listening'){listening=true;micReady=true;setMood('listen','אני מקשיב')}
+   else if(listening){listening=false;const t=heardText;heardText='';if(t)sendText(t);else setMood('ready','עכשיו תורך')}
+  });
+ }
+ setDiag();
+});
+</script>
+</body>
+</html>
