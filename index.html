@@ -57,8 +57,8 @@ h1{font-size:30px;margin:0}h2{font-size:26px;margin:0}
 
 <section id="talk" class="screen">
 <style>
-#talk .stage{background:var(--lav);border:3px solid var(--ink);border-radius:24px;padding:6px;text-align:center;position:sticky;top:0;z-index:5}
-#talk .stage canvas{width:150px!important;height:150px!important}
+#talk .stage{background:none;border:0;padding:0;height:185px;position:relative;z-index:5;pointer-events:none;overflow:visible;margin-bottom:4px}
+#talk .stage canvas{width:200px!important;height:200px!important;position:absolute!important;left:calc(50% - 100px);top:0;will-change:transform;filter:drop-shadow(0 8px 6px rgba(0,0,0,.15))}
 #bubble{direction:ltr;text-align:left;background:#fff;border:3px solid var(--ink);border-radius:22px;padding:12px 14px;font-size:21px;min-height:92px}
 #hint{font-size:16px;opacity:.8;direction:rtl;text-align:right;min-height:22px}
 #slots{display:flex;gap:8px}
@@ -334,8 +334,27 @@ function speakNative(text,lang){
  if(lang==='he'&&!heVoice())return googleTts(text,'iw');
  return new Promise(res=>{try{const u=new SpeechSynthesisUtterance(text);u.lang=lang==='he'?'he-IL':'en-US';
   if(lang==='he'){const v=heVoice();if(v)u.voice=v}
-  u.rate=0.85;let done=false;const fin=()=>{if(!done){done=true;res()}};u.onend=u.onerror=fin;setTimeout(fin,15000);speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){res()}})}
+  u.rate=0.85;let done=false,started=false;const fin=()=>{if(!done){done=true;res()}};u.onstart=()=>{started=true;showSoundBtn(false)};u.onend=fin;u.onerror=e=>{if(e&&e.error==='not-allowed')showSoundBtn(true);fin()};setTimeout(()=>{if(!started){showSoundBtn(true);fin()}},3000);setTimeout(fin,15000);try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel()}catch(e){}speechSynthesis.speak(u)}catch(e){res()}})}
+function showSoundBtn(on){let b=$('soundBtn');if(!b){b=document.createElement('button');b.id='soundBtn';b.textContent='🔊 לחץ כאן כדי לשמוע את פיפ';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:50;padding:14px 22px;border-radius:30px;border:3px solid #222;background:#ffd84d;font:700 17px inherit;display:none';b.onclick=()=>{b.style.display='none';skipSpeech=false;unlockSound();say(lastSpoken||'Hello! I am Pip.','en',true)};document.body.appendChild(b)}b.style.display=on?'block':'none'}
 try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+
+/* free-roaming dragon */
+(function(){let tx=0,ty=0,tr=0,x=0,y=0,r=0,next=0,t0=performance.now();
+ function loop(now){const st=$('stage');const c=st&&st.querySelector('canvas');
+  if(c&&$('talk').classList.contains('on')){
+   const w=st.clientWidth||360,amp=Math.max(40,w/2-110),m=window.__mood||'ready',t=(now-t0)/1000;
+   if(now>next){const fast=m==='speak'||m==='celebrate';next=now+(fast?700+Math.random()*700:1400+Math.random()*1600);
+    tx=(Math.random()*2-1)*amp*(m==='listen'?.3:1);ty=Math.random()*14-4;tr=(Math.random()*2-1)*(fast?9:5);
+    if(m==='listen'){tx=Math.sign(tx||1)*amp*.35;tr=tx>0?6:-6}}
+   const k=.07;x+=(tx-x)*k;y+=(ty-y)*k;r+=(tr-r)*k;
+   const bob=Math.sin(t*(m==='speak'?9:2.2))*(m==='speak'?5:3)+(m==='celebrate'?-Math.abs(Math.sin(t*6))*26:0);
+   c.style.transform='translate('+x.toFixed(1)+'px,'+(y+bob).toFixed(1)+'px) rotate('+r.toFixed(1)+'deg)'}
+  requestAnimationFrame(loop)}
+ requestAnimationFrame(loop)})();
+/* unlock speech on first touch (phones block speech started later from the network callback) */
+let soundUnlocked=false;
+function unlockSound(){if(soundUnlocked)return;soundUnlocked=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}try{const a=new (window.AudioContext||window.webkitAudioContext)();a.resume&&a.resume()}catch(e){}}
+['pointerdown','touchstart','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockSound,{passive:true}));
 let heMode=false,lastHe='';
 let micLang='en-US';
 let skipSpeech=false,talking=false;
@@ -354,7 +373,7 @@ function renderHome(){
  $('missions').innerHTML='';
  MISSIONS.forEach(m=>{const b=document.createElement('button');b.className='m';b.innerHTML='<span>'+m.icon+'</span>'+m.he;b.onclick=()=>start(m);$('missions').appendChild(b)});
 }
-function setMood(mood,label){if(!Pip3D.mount($('stage'),mood))$('stage').innerHTML=dragon(mood);$('status').textContent=label;
+function setMood(mood,label){window.__mood=mood;if(!Pip3D.mount($('stage'),mood))$('stage').innerHTML=dragon(mood);$('status').textContent=label;
  $('mic').classList.toggle('listen',mood==='listen')}
 function renderSlots(){[...$('slots').children].forEach((el,i)=>{const w=words[i];el.textContent=w?w.en+(w.he?' · '+w.he:''):'';el.className=w?'full':''});}
 
