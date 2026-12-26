@@ -130,7 +130,7 @@ vec3 headP(vec3 p){vec3 ph=p-vec3(0,.62,.05);
  ph.xy=rot(tilt)*ph.xy;ph.xz=rot(uHead.x)*ph.xz;ph.yz=rot(uHead.y)*ph.yz;return ph;}
 float bobv(){return .04*sin(uT*2.)+uJump;}
 vec2 um(vec2 a,float d,float id){return d<a.x?vec2(d,id):a;}
-vec3 eyeC(float s){return vec3(s*.33,.1,.68);}
+vec3 eyeC(float s){return vec3(s*.37,.03,.72);}
 vec2 map(vec3 p){
  p.xz=rot(uTurn)*p.xz; p.y-=bobv(); p.x+=.03*sin(uT*45.)*uShake;
  float wave=(uMood<.5||(uMood>1.5&&uMood<2.5))?1.:0.;
@@ -141,9 +141,9 @@ vec2 map(vec3 p){
  if(uMood>2.5&&uMood<3.5)hR=vec3(.3,.22,.9);
  hR=mix(hR,vec3(.9,.45+.1*sin(uT*9.+1.),.3),cel);
  vec3 pb=p-vec3(0,-.6,0);
- float body=sdE(pb,vec3(.78,.85,.72));
+ float body=sdE(pb,vec3(.74,.82,.7));
  vec3 ph=headP(p);
- float head=sdE(ph,vec3(.86,.78,.8));
+ float head=sdE(ph,vec3(.97,.87,.88));
  float d=smin(body,head,.22);
  d=smin(d,sdE(ph-vec3(0,-.2,.62),vec3(.4,.3,.34)),.12);
  d=smin(d,sdE(p-vec3(-.4,-1.42,.3),vec3(.32,.16,.42)),.08);
@@ -165,11 +165,11 @@ vec2 map(vec3 p){
  r=um(r,sdE(pb-vec3(0,.05,.3),vec3(.52,.68,.5)),2.);
  // horns
  for(int i=0;i<2;i++){float s=i==0?-1.:1.;
-  r=um(r,sdCap(ph,vec3(s*.5,.62,-.05),vec3(s*.76,1.05,-.22),.14,.03),2.);}
+  r=um(r,sdCap(ph,vec3(s*.55,.68,-.05),vec3(s*.8,1.12,-.22),.15,.04),2.);}
  // eyes
  float bl=1.-.92*uBlink;
  for(int i=0;i<2;i++){float s=i==0?-1.:1.;
-  r=um(r,sdE(ph-eyeC(s),vec3(.19*uEye,.22*bl*uEye,.15)),3.);}
+  r=um(r,sdE(ph-eyeC(s),vec3(.25*uEye,.29*bl*uEye,.17)),3.);}
  // scarf
  vec3 ps=p-vec3(0,.1,.06);ps.y*=1.15;
  r=um(r,sdTor(ps,vec2(.64,.17)),5.);
@@ -204,23 +204,40 @@ void main(){
  else if(id==6.)base=vec3(.25,.78,.72);
  else if(id==7.)base=vec3(.55,.08,.1);
  else if(id==8.)base=vec3(.95,.45,.5);
- if(id==3.){ // pupil
+ if(id==3.){ // eye: sclera, iris, pupil, two highlights
   vec3 ph=headP(po);
   float s=ph.x<0.?-1.:1.;
   vec3 e=ph-eyeC(s);
   vec2 look=vec2(0.,0.);
-  if(uMood>2.5&&uMood<3.5)look=vec2(-.04,.08);
-  if(uMood>.5&&uMood<1.5)look=vec2(.05,0.);
-  float pd=length((e.xy-look)/vec2(.12,.15)*uEye);
-  if(pd<1.&&e.z>0.){base=vec3(.1,.08,.25);if(length(e.xy-look-vec2(.04,.05))<.035)base=vec3(1.);}
+  if(uMood>2.5&&uMood<3.5)look=vec2(-.05,.1);
+  if(uMood>.5&&uMood<1.5)look=vec2(.06,0.);
+  vec2 q=(e.xy-look)*vec2(1.,1.)/uEye;
+  if(e.z>0.){
+   float ir=length(q/vec2(.2,.24));
+   if(ir<1.){
+    base=mix(vec3(.12,.05,.02),vec3(.5,.26,.1),smoothstep(.2,.95,ir));
+    base=mix(base,vec3(.12,.03,.01),smoothstep(.88,1.,ir));
+    float pr=length(q/vec2(.105,.13));
+    if(pr<1.)base=vec3(.015,.02,.03);
+    if(length(q-vec2(-.075,.085))<.058)base=vec3(1.);
+    if(length(q-vec2(.07,-.09))<.026)base=vec3(1.);
+   }
+  }
+ }
+ if(id==1.){ // cheeks blush and nostrils
+  vec3 ph=headP(po);
+  float cb=min(length(ph-vec3(-.6,-.18,.58)),length(ph-vec3(.6,-.18,.58)));
+  base=mix(base,vec3(.95,.45,.4),.5*(1.-smoothstep(.0,.26,cb)));
+  float nb=min(length((ph-vec3(-.075,-.13,.93))*vec3(1.,1.6,1.)),length((ph-vec3(.075,-.13,.93))*vec3(1.,1.6,1.)));
+  if(nb<.03)base=vec3(.03,.12,.12);
  }
  vec3 L=normalize(vec3(.5,.8,.7));
- float dif=clamp(dot(n,L),0.,1.);
+ float dif=clamp((dot(n,L)+.3)/1.3,0.,1.);
  float hem=.5+.5*n.y;
  float rim=pow(1.-clamp(dot(n,-rd),0.,1.),3.);
  float ao=1.;for(int i=1;i<4;i++){float h=.08*float(i);ao-=(h-map(p+n*h).x)*.9/float(i+1);}
  ao=clamp(ao,0.,1.);
- vec3 col=base*(.35*hem*vec3(.9,.95,1.)+.8*dif*vec3(1.,.96,.9))*ao+rim*.18*vec3(1.,.95,.9);
+ vec3 col=base*(.35*hem*vec3(.9,.95,1.)+.8*dif*vec3(1.,.96,.9))*ao+rim*.3*vec3(1.,.95,.9)+base*vec3(1.,.45,.3)*.16*(1.-dif)*(id==3.?0.:1.);
  col+=.25*pow(clamp(dot(reflect(-L,n),-rd),0.,1.),24.)*(id==3.?1.:.3);
  col=pow(col,vec3(1./2.2));
  gl_FragColor=vec4(col,1.);
