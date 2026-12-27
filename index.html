@@ -130,7 +130,7 @@ vec3 headP(vec3 p){vec3 ph=p-vec3(0,.62,.05);
  ph.xy=rot(tilt)*ph.xy;ph.xz=rot(uHead.x)*ph.xz;ph.yz=rot(uHead.y)*ph.yz;return ph;}
 float bobv(){return .04*sin(uT*2.)+uJump;}
 vec2 um(vec2 a,float d,float id){return d<a.x?vec2(d,id):a;}
-vec3 eyeC(float s){return vec3(s*.37,.03,.72);}
+vec3 eyeC(float s){return vec3(s*.38,.02,.71);}
 vec2 map(vec3 p){
  p.xz=rot(uTurn)*p.xz; p.y-=bobv(); p.x+=.03*sin(uT*45.)*uShake;
  float wave=(uMood<.5||(uMood>1.5&&uMood<2.5))?1.:0.;
@@ -145,7 +145,8 @@ vec2 map(vec3 p){
  vec3 ph=headP(p);
  float head=sdE(ph,vec3(.97,.87,.88));
  float d=smin(body,head,.22);
- d=smin(d,sdE(ph-vec3(0,-.2,.62),vec3(.4,.3,.34)),.12);
+ d=smin(d,sdE(ph-vec3(0,-.2,.64),vec3(.33,.24,.3)),.12);
+ d=smin(d,sdE(ph-vec3(-.62,-.3,.46),vec3(.3,.26,.28)),.16);d=smin(d,sdE(ph-vec3(.62,-.3,.46),vec3(.3,.26,.28)),.16);
  d=smin(d,sdE(p-vec3(-.4,-1.42,.3),vec3(.32,.16,.42)),.08);
  d=smin(d,sdE(p-vec3(.4,-1.42,.3),vec3(.32,.16,.42)),.08);
  d=smin(d,sdCap(p,vec3(-.62,-.25,.15),hL,.17,.14),.08);
@@ -155,21 +156,21 @@ vec2 map(vec3 p){
  vec3 t0=vec3(.45,-1.15,-.4),t1=vec3(1.05+tw,-1.3,-.35),t2=vec3(1.35+tw,-.85,-.3);
  d=smin(d,min(sdCap(p,t0,t1,.26,.17),sdCap(p,t1,t2,.17,.06)),.1);
  // mouth cavity
- vec3 q=ph-vec3(0,-.34,.86); q.y-=1.3*q.x*q.x*(1.-uMouth);
- float cav=sdE(q,vec3(.2,.022+.17*uMouth,.16));
+ vec3 q=ph-vec3(0,-.34,.86); q.y-=2.6*q.x*q.x*(1.-.8*uMouth);
+ float cav=sdE(q,vec3(.27,.024+.17*uMouth,.16));
  d=max(d,-cav+.01);
  vec2 r=vec2(d,1.);
- r=um(r,sdE(ph-vec3(0,-.34,.7),vec3(.19,.02+.15*uMouth,.14)),7.);
- r=um(r,sdE(ph-vec3(0,-.34-.1*uMouth,.84),vec3(.11,.02+.05*uMouth,.07))+.0,8.);
+ r=um(r,sdE(ph-vec3(0,-.34,.7),vec3(.26,.02+.15*uMouth,.14)),7.);
+ r=um(r,sdE(ph-vec3(0,-.34-.1*uMouth,.84),vec3(.15,.02+.05*uMouth,.07))+.0,8.);
  // belly
  r=um(r,sdE(pb-vec3(0,.05,.3),vec3(.52,.68,.5)),2.);
  // horns
  for(int i=0;i<2;i++){float s=i==0?-1.:1.;
-  r=um(r,sdCap(ph,vec3(s*.55,.68,-.05),vec3(s*.8,1.12,-.22),.15,.04),2.);}
+  r=um(r,sdCap(ph,vec3(s*.55,.68,-.05),vec3(s*.8,1.12,-.22),.17,.05),2.);}
  // eyes
  float bl=1.-.92*uBlink;
  for(int i=0;i<2;i++){float s=i==0?-1.:1.;
-  r=um(r,sdE(ph-eyeC(s),vec3(.25*uEye,.29*bl*uEye,.17)),3.);}
+  r=um(r,sdE(ph-eyeC(s),vec3(.28*uEye,.33*bl*uEye,.18)),3.);}
  // ear fins (expressive), brows, crest, toes, tail tip
  float ea=.25+.45*uEar+.12*sin(uT*3.1)+.05*sin(uT*8.);
  for(int i=0;i<2;i++){float s=i==0?-1.:1.;
@@ -186,17 +187,18 @@ vec2 map(vec3 p){
  r=um(r,length(ph-vec3(0,.64,-.6))-.07,11.);
  r=um(r,length(p-vec3(.75,-.98,-.38))-.085,11.);
  r=um(r,length(p-vec3(1.05+tw,-1.12,-.36))-.08,11.);
- r=um(r,sdE(p-t2-vec3(.1,.14,0),vec3(.2,.17,.05)),11.);
+ r=um(r,sdE(p-t2-vec3(.03,.13,0),vec3(.13,.2,.11)),11.);
  // scarf
  vec3 ps=p-vec3(0,.1,.06);ps.y*=1.15;
- r=um(r,sdTor(ps,vec2(.64,.17)),5.);
- r=um(r,sdCap(p,vec3(.32,.02,.68),vec3(.44,-.62,.72),.15,.11),5.);
+ r=um(r,sdTor(ps,vec2(.64,.14)),5.);
+ r=um(r,length(p-vec3(.34,.0,.7))-.17,5.);
+ r=um(r,sdCap(p,vec3(.34,-.05,.7),vec3(.4,-.33,.76),.12,.085),5.);
  // wings
  float fl=.5+.25*sin(uT*3.+1.);
  for(int i=0;i<2;i++){float s=i==0?-1.:1.;
-  vec3 pw=p-vec3(s*.8,-.05,-.5);pw.xz=rot(s*fl)*pw.xz;
-  r=um(r,sdE(pw-vec3(s*.28,.1,0),vec3(.5,.5,.05)),6.);
-  r=um(r,sdE(pw-vec3(s*.5,-.3,0),vec3(.3,.26,.045)),6.);}
+  vec3 pw=p-vec3(s*.78,.05,-.5);pw.xz=rot(s*fl)*pw.xz;pw.xy=rot(s*.45)*pw.xy;
+  r=um(r,sdE(pw-vec3(s*.34,.18,0),vec3(.58,.62,.05)),6.);
+  r=um(r,sdE(pw-vec3(s*.55,-.3,0),vec3(.34,.3,.045)),6.);}
  return r;
 }
 vec3 nrm(vec3 p){vec2 e=vec2(.002,-.002);return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);}
@@ -240,13 +242,13 @@ void main(){
   if(uMood>.5&&uMood<1.5)look=vec2(.06,0.);
   vec2 q=(e.xy-look)*vec2(1.,1.)/uEye;
   if(e.z>0.){
-   float ir=length(q/vec2(.2,.24));
+   float ir=length(q/vec2(.225,.27));
    if(ir<1.){
     base=mix(vec3(.12,.05,.02),vec3(.5,.26,.1),smoothstep(.2,.95,ir));
     base=mix(base,vec3(.12,.03,.01),smoothstep(.88,1.,ir));
-    float pr=length(q/vec2(.105,.13));
+    float pr=length(q/vec2(.12,.15));
     if(pr<1.)base=vec3(.015,.02,.03);
-    if(length(q-vec2(-.075,.085))<.058)base=vec3(1.);
+    if(length(q-vec2(-.085,.095))<.066)base=vec3(1.);
     if(length(q-vec2(.07,-.09))<.026)base=vec3(1.);
    }
   }
@@ -297,7 +299,7 @@ function frame(now){
  const emoNow=performance.now()<E.until?E.name:'';
  let eT=1,aT=0,sT=0,bH=0;holdMouth=-1;
  if(emoNow==='excited'){aT=.9;eT=1.1;holdMouth=.7}
- else if(emoNow==='surprised'){eT=1.35;aT=.35;holdMouth=.55}
+ else if(emoNow==='surprised'){eT=1.12;aT=.35;holdMouth=.55}
  else if(emoNow==='laughing'){sT=1;bH=.55;holdMouth=.65}
  else if(emoNow==='proud'){aT=.15;eT=1.05;hpT=-.12}
  else if(emoNow==='curious'){hpT=.12;hyT=.25}
