@@ -58,6 +58,7 @@ h1{font-size:30px;margin:0}h2{font-size:26px;margin:0}
 <section id="talk" class="screen">
 <style>
 #talk .stage{background:none;border:0;padding:0;height:185px;position:relative;z-index:5;pointer-events:none;overflow:visible;margin-bottom:4px}
+#talk .stage::before{content:'';position:absolute;left:50%;top:48%;width:300px;height:300px;margin:-150px 0 0 -150px;background:radial-gradient(circle,rgba(255,206,110,.6),rgba(255,206,110,0) 68%)}
 #talk .stage canvas{width:200px!important;height:200px!important;position:absolute!important;left:calc(50% - 100px);top:0;will-change:transform;filter:drop-shadow(0 8px 6px rgba(0,0,0,.15))}
 #bubble{direction:ltr;text-align:left;background:#fff;border:3px solid var(--ink);border-radius:22px;padding:12px 14px;font-size:21px;min-height:92px}
 #hint{font-size:16px;opacity:.8;direction:rtl;text-align:right;min-height:22px}
@@ -170,7 +171,9 @@ vec2 map(vec3 p){
  // eyes
  float bl=1.-.92*uBlink;
  for(int i=0;i<2;i++){float s=i==0?-1.:1.;
-  r=um(r,sdE(ph-eyeC(s),vec3(.28*uEye,.33*bl*uEye,.18)),3.);}
+  r=um(r,sdE(ph-eyeC(s)-vec3(0,0,-.035),vec3(.31,.365,.17)),12.);
+  r=um(r,sdE(ph-eyeC(s),vec3(.28*uEye,.33*bl*uEye,.18)),3.);
+  r=um(r,sdE(ph-vec3(s*.065,-.352,.835),vec3(.045,.001+.075*uMouth,.03)),13.);}
  // ear fins (expressive), brows, crest, toes, tail tip
  float ea=.25+.45*uEar+.12*sin(uT*3.1)+.05*sin(uT*8.);
  for(int i=0;i<2;i++){float s=i==0?-1.:1.;
@@ -229,6 +232,8 @@ void main(){
  else if(id==8.)base=vec3(.95,.45,.5);
  else if(id==9.){vec3 phh=headP(po);base=mix(vec3(.98,.55,.45),vec3(.2,.7,.66),smoothstep(1.0,1.3,abs(phh.x)));}
  else if(id==10.)base=vec3(.01,.2,.2);
+ else if(id==12.)base=vec3(.03,.43,.41);
+ else if(id==13.)base=vec3(1.,.97,.92);
  else if(id==11.)base=vec3(1.,.55,.18);
  if(id==1.){base+=vec3(.03,.1,-.02)*smoothstep(.2,1.4,po.y);base*=1.+.07*sin(po.x*5.+3.*sin(po.y*4.+po.z*2.))*sin(po.z*6.+po.y*3.);}
  if(id==2.&&pb.z>.15&&pb.y<.7)base*=1.-.13*smoothstep(.8,1.,abs(sin(pb.y*13.)));
@@ -244,9 +249,9 @@ void main(){
   if(e.z>0.){
    float ir=length(q/vec2(.225,.27));
    if(ir<1.){
-    base=mix(vec3(.12,.05,.02),vec3(.5,.26,.1),smoothstep(.2,.95,ir));
+    base=mix(vec3(.16,.07,.02),vec3(.85,.52,.12),smoothstep(.35,.9,ir));
     base=mix(base,vec3(.12,.03,.01),smoothstep(.88,1.,ir));
-    float pr=length(q/vec2(.12,.15));
+    float pr=length(q/vec2(.14,.175));
     if(pr<1.)base=vec3(.015,.02,.03);
     if(length(q-vec2(-.085,.095))<.066)base=vec3(1.);
     if(length(q-vec2(.07,-.09))<.026)base=vec3(1.);
@@ -260,13 +265,15 @@ void main(){
   float nb=min(length((ph-vec3(-.075,-.13,.93))*vec3(1.,1.6,1.)),length((ph-vec3(.075,-.13,.93))*vec3(1.,1.6,1.)));
   if(nb<.03)base=vec3(.03,.12,.12);
  }
+ if(id==5.){float st=step(0.,sin(atan(po.x,po.z-.06)*9.+po.y*3.));base=mix(vec3(.95,.45,.18),vec3(1.,.93,.8),st);base*=.92+.08*sin(po.y*60.)*sin(po.x*60.);}
+ if(id==1.||id==2.||id==9.){vec3 cq=floor(po*46.);float hn=fract(sin(dot(cq,vec3(12.9898,78.233,37.719)))*43758.5453);base*=.93+.1*hn;}
  vec3 L=normalize(vec3(.5,.8,.7));
  float dif=clamp((dot(n,L)+.3)/1.3,0.,1.);
  float hem=.5+.5*n.y;
  float rim=pow(1.-clamp(dot(n,-rd),0.,1.),3.);
  float ao=1.;for(int i=1;i<4;i++){float h=.08*float(i);ao-=(h-map(p+n*h).x)*.9/float(i+1);}
  ao=clamp(ao,0.,1.);
- vec3 col=base*(.35*hem*vec3(.9,.95,1.)+.8*dif*vec3(1.,.96,.9))*ao+rim*.3*vec3(1.,.95,.9)+base*vec3(1.,.45,.3)*.16*(1.-dif)*(id==3.?0.:1.);
+ vec3 col=base*(.35*hem*vec3(.9,.95,1.)+.8*dif*vec3(1.,.96,.9))*ao+rim*.3*vec3(1.,.95,.9)+pow(1.-clamp(dot(n,-rd),0.,1.),1.8)*.14*vec3(1.,.97,.85)*(id==3.?0.:1.)+base*vec3(1.,.45,.3)*.16*(1.-dif)*(id==3.?0.:1.);
  col+=.25*pow(clamp(dot(reflect(-L,n),-rd),0.,1.),24.)*(id==3.?1.:.3);
  col=pow(col,vec3(1./2.2));
  gl_FragColor=vec4(col,1.);
